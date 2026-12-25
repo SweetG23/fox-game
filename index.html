@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Whisperwild</title>
+  
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-plate: rgba(14, 24, 30, 0.78);
+      --bg-plate-strong: rgba(12, 20, 28, 0.9);
+      --border-gold: rgba(242, 206, 138, 0.42);
+      --text-main: #f7f1e3;
+      --text-muted: #c7d6d2;
+      --accent-amber: #f4b65c;
+      --accent-teal: #69e5d6;
+      --accent-violet: #cba3ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #102028;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--text-main);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+               max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      background: radial-gradient(circle at 50% 45%, rgba(14, 28, 34, 0.45), rgba(8, 16, 22, 0.78));
+    }
+
+    .title-card {
+      width: min(820px, 94vw);
+      max-height: min(520px, 90dvh);
+      display: grid;
+      grid-template-columns: minmax(220px, 1.05fr) 1fr;
+      gap: 18px 22px;
+      align-items: center;
+      padding: 20px 22px 16px;
+      border-radius: 18px;
+      background: var(--bg-plate-strong);
+      border: 1.5px solid var(--border-gold);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(8px);
+    }
+
+    .title-controls-footer {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 12px;
+      border-top: 1px solid rgba(242, 206, 138, 0.24);
+    }
+
+    /* Compact 1-Line Graphical Controls Legend */
+    .controls-legend-bar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      white-space: nowrap;
+      font-size: 12px;
+      line-height: 1;
+      color: var(--text-muted);
+    }
+
+    .ctrl-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      background: rgba(255, 246, 224, 0.065);
+      border: 1px solid rgba(242, 206, 138, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 248, 228, 0.08), 0 1px 4px rgba(0, 0, 0, 0.22);
+    }
+
+    .ctrl-keys {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .ctrl-label {
+      color: #f4ecd9;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+    }
+
+    .kbd-key {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 20px;
+      padding: 2px 5.5px;
+      border-radius: 5px;
+      background: linear-gradient(180deg, rgba(255, 246, 224, 0.18), rgba(255, 246, 224, 0.07));
+      border: 1px solid rgba(242, 206, 138, 0.48);
+      box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+      color: #fff6e5;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .kbd-key svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    #hud-controls-legend {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      max-width: calc(100vw - 320px);
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: var(--bg-plate);
+      border: 1px solid rgba(242, 206, 138, 0.34);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(6px);
+    }
+
+    #hud-controls-legend .controls-legend-bar {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    #hud-controls-legend .ctrl-item {
+      gap: 5px;
+      padding: 2.5px 8px 2.5px 4px;
+      background: rgba(255, 246, 224, 0.07);
+      border-color: rgba(242, 206, 138, 0.25);
+    }
+
+    .title-art-wrap {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(244, 182, 92, 0.35);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-art-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .title-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(26px, 3.6vw, 40px);
+      line-height: 1.1;
+      font-weight: 700;
+      color: #fff6e5;
+      text-shadow: 0 2px 10px rgba(244, 182, 92, 0.28);
+    }
+
+    .title-desc {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: clamp(14px, 1.5vw, 16px);
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .primary-btn {
+      margin-top: 6px;
+      align-self: flex-start;
+      min-height: 46px;
+      padding: 10px 26px;
+      border-radius: 999px;
+      border: 1.5px solid #ffd58e;
+      background: linear-gradient(135deg, #d97a32, #f0b151);
+      color: #1a120a;
+      font-family: inherit;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(240, 177, 81, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .title-copy .primary-btn {
+      align-self: center;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.72;
+      cursor: wait;
+    }
+
+    /* HUD Layer */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+               max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(320px, 56vw);
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--bg-plate);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(6px);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .energy-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-plate);
+      border: 1px solid rgba(105, 229, 214, 0.34);
+      backdrop-filter: blur(6px);
+      width: fit-content;
+    }
+
+    .energy-label {
+      font-size: 13px;
+      color: var(--accent-teal);
+      font-weight: 700;
+    }
+
+    .energy-track {
+      width: 104px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .energy-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #56d6b0, #f5c264);
+      transition: width 0.2s ease;
+    }
+
+    .energy-pct {
+      font-size: 12px;
+      color: var(--text-muted);
+      min-width: 32px;
+      text-align: right;
+    }
+
+    /* Clue / Wisdom Banner */
+    #clue-banner {
+      position: absolute;
+      top: max(60px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(560px, 76vw);
+      padding: 10px 18px;
+      border-radius: 14px;
+      background: var(--bg-plate-strong);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fff8e7;
+    }
+
+    /* Gentle Celebratory Toast for Bonus Golden Creature Unlock */
+    #bonus-toast {
+      position: absolute;
+      top: max(60px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(520px, 84vw);
+      padding: 12px 20px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(36, 28, 14, 0.95), rgba(14, 22, 30, 0.95));
+      border: 1.5px solid rgba(255, 218, 128, 0.85);
+      box-shadow: 0 0 28px rgba(247, 204, 106, 0.34), 0 12px 32px rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      pointer-events: none;
+      animation: bonusToastIn 0.36s ease-out;
+    }
+
+    @keyframes bonusToastIn {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -10px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+      }
+    }
+
+    .bonus-toast-star {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(255, 226, 138, 0.34), rgba(244, 182, 92, 0.1));
+      border: 1px solid rgba(255, 218, 128, 0.72);
+      color: #ffe399;
+      font-size: 18px;
+      text-shadow: 0 0 10px rgba(255, 218, 128, 0.8);
+    }
+
+    .bonus-toast-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bonus-toast-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffe7a8;
+      line-height: 1.25;
+    }
+
+    .bonus-toast-sub {
+      font-size: 13px;
+      color: #f3ead6;
+      line-height: 1.35;
+    }
+
+    /* Context Action Button (appears ONLY in range) */
+    #context-action-btn {
+      pointer-events: auto;
+      position: absolute;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+      min-width: 126px;
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1.5px solid #ffe09e;
+      background: linear-gradient(135deg, rgba(217, 122, 50, 0.96), rgba(242, 182, 86, 0.96));
+      color: #1a120a;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+    }
+
+    #context-action-hint {
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(26, 18, 10, 0.18);
+    }
+
+    /* Preserved Bottom Navigation Panel (icon + text) */
+    #bottom-nav {
+      pointer-events: auto;
+      position: absolute;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--bg-plate);
+      border: 1px solid var(--border-gold);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(8px);
+      max-width: calc(100vw - 140px);
+    }
+
+    .nav-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .nav-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(242, 206, 138, 0.3);
+    }
+
+    /* Temporary Directional Hint Arrow (activated on mouse scroll up) */
+    #hint-arrow-indicator {
+      position: absolute;
+      left: 50%;
+      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 68px);
+      transform: translateX(-50%);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      opacity: 0;
+      will-change: opacity;
+    }
+
+    .hint-compass-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(244, 182, 92, 0.22), rgba(12, 20, 28, 0.86));
+      border: 1.5px solid rgba(244, 206, 134, 0.72);
+      box-shadow: 0 0 22px rgba(244, 182, 92, 0.34), 0 8px 22px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(6px);
+    }
+
+    #hint-arrow-svg {
+      display: block;
+      transform-origin: 50% 50%;
+      filter: drop-shadow(0 0 6px rgba(255, 224, 148, 0.65));
+    }
+
+    #hint-arrow-label {
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--bg-plate-strong);
+      border: 1px solid rgba(242, 206, 138, 0.42);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffe9b8;
+      white-space: nowrap;
+    }
+
+    /* Fixed Bottom-Right Recognizable Speaker Control (always above Intro, Gameplay, Pause) */
+    #speaker-btn {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(14px, env(safe-area-inset-bottom));
+      z-index: 60;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-gold);
+      background: var(--bg-plate-strong);
+      color: #fff6e5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    #speaker-btn:hover {
+      transform: scale(1.05);
+      border-color: var(--accent-amber);
+    }
+
+    #speaker-btn.is-muted {
+      color: #f08a7a;
+      border-color: rgba(240, 138, 122, 0.65);
+    }
+
+    /* Floating Touch Joystick (ONLY visible at touch gesture origin while dragging) */
+    #touch-joy-base {
+      position: fixed;
+      z-index: 25;
+      width: 112px;
+      height: 112px;
+      margin-left: -56px;
+      margin-top: -56px;
+      border-radius: 50%;
+      border: 2px solid rgba(244, 182, 92, 0.65);
+      background: radial-gradient(circle, rgba(105, 229, 214, 0.16), rgba(14, 24, 30, 0.42));
+      pointer-events: none;
+    }
+
+    #touch-joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #ffe3a6, #d97a32);
+      border: 1.5px solid #fff3d4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Modals (Pause, Bestiary, Journey Complete) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(8, 15, 20, 0.72);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-card {
+      width: min(520px, 92vw);
+      max-height: 84dvh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      border-radius: 18px;
+      background: var(--bg-plate-strong);
+      border: 1.5px solid var(--border-gold);
+      box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 700;
+      color: #fff6e5;
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    #pause-overlay .modal-card {
+      align-items: center;
+      text-align: center;
+    }
+
+    #pause-overlay .modal-title {
+      width: 100%;
+      text-align: center;
+    }
+
+    #pause-overlay .controls-legend-bar {
+      width: 100%;
+      justify-content: center;
+    }
+
+    #pause-overlay .modal-actions {
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+    }
+
+    #pause-overlay .modal-actions .primary-btn {
+      margin-top: 0;
+      align-self: center;
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border-gold);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .modal-card.tome-card {
+      width: min(1220px, 96vw);
+      max-height: 92dvh;
+      overflow: hidden;
+      padding: 14px 16px;
+      gap: 10px;
+      background: radial-gradient(circle at 20% 0%, rgba(34, 48, 56, 0.96), rgba(11, 18, 26, 0.96));
+      border: 1.5px solid rgba(244, 206, 134, 0.55);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 232, 180, 0.12);
+    }
+
+    .tome-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(242, 206, 138, 0.24);
+    }
+
+    .tome-header .modal-title {
+      font-size: 22px;
+      line-height: 1.15;
+    }
+
+    .tome-header .modal-desc {
+      font-size: 13px;
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    .tome-progress {
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(244, 182, 92, 0.16);
+      border: 1px solid rgba(244, 182, 92, 0.45);
+      color: #ffe2a8;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .bestiary-list {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      min-height: 0;
+      flex: 1 1 auto;
+    }
+
+    .bestiary-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(10, 16, 22, 0.55));
+      border: 1px solid rgba(242, 206, 138, 0.34);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+      transition: transform 0.16s ease, border-color 0.16s ease;
+    }
+
+    .bestiary-card.is-discovered {
+      border-top: 3px solid var(--card-accent, var(--accent-teal));
+    }
+
+    .bestiary-card.is-locked {
+      opacity: 0.8;
+      border-style: dashed;
+      border-color: rgba(199, 214, 210, 0.25);
+    }
+
+    .bestiary-card.is-bonus.is-locked {
+      opacity: 0.9;
+      border-color: rgba(247, 204, 106, 0.48);
+      background: linear-gradient(180deg, rgba(247, 204, 106, 0.09), rgba(18, 16, 12, 0.62));
+    }
+
+    .bestiary-card.is-bonus.is-locked .bestiary-portrait-wrap {
+      background: radial-gradient(circle at 50% 42%, rgba(76, 58, 26, 0.72), rgba(16, 14, 12, 0.96));
+    }
+
+    .bestiary-card.is-bonus.is-locked .bestiary-locked-art {
+      color: rgba(255, 224, 146, 0.68);
+    }
+
+    .bestiary-card.is-bonus.is-locked .bestiary-locked-caption {
+      color: rgba(255, 226, 152, 0.78);
+    }
+
+    .bestiary-card.is-bonus.is-discovered {
+      border: 1.5px solid rgba(255, 218, 128, 0.85);
+      border-top: 3px solid #ffd875;
+      background: linear-gradient(180deg, rgba(255, 218, 128, 0.18), rgba(24, 18, 10, 0.76));
+      box-shadow: 0 0 22px rgba(247, 204, 106, 0.28), 0 8px 20px rgba(0, 0, 0, 0.42);
+    }
+
+    .bestiary-card.is-bonus .bestiary-stage-crest {
+      background: linear-gradient(135deg, rgba(166, 114, 28, 0.92), rgba(84, 54, 12, 0.92));
+      border-color: rgba(255, 228, 150, 0.85);
+      color: #fff2c2;
+    }
+
+    .bestiary-portrait-wrap {
+      position: relative;
+      width: 100%;
+      height: clamp(82px, 21dvh, 168px);
+      flex-shrink: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, rgba(36, 56, 68, 0.85), rgba(9, 15, 22, 0.96));
+    }
+
+    .bestiary-portrait-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .bestiary-portrait-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 45%, rgba(9, 15, 22, 0.82) 100%);
+      pointer-events: none;
+    }
+
+    .bestiary-stage-crest {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      min-width: 24px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: rgba(10, 18, 26, 0.82);
+      border: 1px solid rgba(242, 206, 138, 0.5);
+      color: #ffe3a6;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .bestiary-locked-art {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: rgba(206, 222, 218, 0.45);
+      padding: 10px;
+      text-align: center;
+    }
+
+    .bestiary-locked-art svg {
+      width: clamp(26px, 6dvh, 44px);
+      height: clamp(26px, 6dvh, 44px);
+    }
+
+    .bestiary-locked-caption {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(206, 222, 218, 0.58);
+    }
+
+    .bestiary-body {
+      padding: 8px 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .bestiary-card-head {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .bestiary-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff6e5;
+      line-height: 1.18;
+    }
+
+    .bestiary-meta {
+      font-size: 11px;
+      color: var(--card-accent, var(--accent-teal));
+      letter-spacing: 0.01em;
+      line-height: 1.25;
+    }
+
+    .bestiary-realm {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .bestiary-wisdom {
+      margin: 4px 0 0;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11.5px;
+      line-height: 1.32;
+      color: #f3e9d2;
+      font-style: italic;
+    }
+
+    .tome-card .modal-actions {
+      margin-top: 0;
+      justify-content: flex-end;
+      flex-shrink: 0;
+    }
+
+    .tome-card .primary-btn {
+      margin-top: 0;
+      min-height: 38px;
+      padding: 7px 22px;
+      font-size: 15px;
+    }
+
+    @media (max-width: 1120px) {
+      #hud-controls-legend {
+        padding: 3.5px 5px;
+      }
+      #hud-controls-legend .controls-legend-bar {
+        font-size: 11px;
+        gap: 4px;
+      }
+      #hud-controls-legend .ctrl-item {
+        gap: 4px;
+        padding: 2px 6.5px 2px 3.5px;
+      }
+      #hud-controls-legend .kbd-key {
+        min-height: 18px;
+        padding: 1.5px 4.5px;
+        font-size: 9.5px;
+      }
+      #clue-banner {
+        top: max(56px, env(safe-area-inset-top));
+      }
+    }
+
+    @media (max-width: 960px), (max-height: 480px) {
+      #hud-controls-legend {
+        padding: 3px 4.5px;
+      }
+      #hud-controls-legend .controls-legend-bar {
+        font-size: 10px;
+        gap: 3px;
+      }
+      #hud-controls-legend .ctrl-item {
+        gap: 3.5px;
+        padding: 1.5px 5.5px 1.5px 3px;
+      }
+      #hud-controls-legend .kbd-key {
+        min-height: 17px;
+        padding: 1px 4px;
+        font-size: 9px;
+      }
+      #clue-banner,
+      #bonus-toast {
+        top: max(54px, env(safe-area-inset-top));
+        left: auto;
+        right: max(16px, env(safe-area-inset-right));
+        transform: none;
+        max-width: min(430px, 52vw);
+        font-size: 13px;
+        padding: 8px 14px;
+        text-align: left;
+      }
+    }
+
+    @media (max-height: 560px) {
+      .modal-backdrop {
+        padding: 8px;
+      }
+      .modal-card.tome-card {
+        width: min(1220px, 97vw);
+        max-height: 94dvh;
+        padding: 10px 12px;
+        gap: 7px;
+      }
+      .tome-header {
+        padding-bottom: 5px;
+        gap: 8px;
+      }
+      .tome-header .modal-title {
+        font-size: 18px;
+      }
+      .tome-header .modal-desc {
+        display: none;
+      }
+      .tome-progress {
+        padding: 3px 10px;
+        font-size: 11px;
+      }
+      .bestiary-list {
+        gap: 6px;
+      }
+      .bestiary-portrait-wrap {
+        height: clamp(44px, 19dvh, 82px);
+      }
+      .bestiary-stage-crest {
+        top: 4px;
+        left: 4px;
+        min-width: 19px;
+        height: 17px;
+        padding: 0 5px;
+        font-size: 10px;
+      }
+      .bestiary-locked-caption {
+        display: none;
+      }
+      .bestiary-body {
+        padding: 5px 6px 6px;
+        gap: 2px;
+      }
+      .bestiary-name {
+        font-size: 12.5px;
+      }
+      .bestiary-meta,
+      .bestiary-realm {
+        font-size: 9.5px;
+      }
+      .bestiary-wisdom {
+        margin-top: 3px;
+        padding-top: 3px;
+        font-size: 9.5px;
+        line-height: 1.22;
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .tome-card .primary-btn {
+        min-height: 34px;
+        padding: 5px 18px;
+        font-size: 14px;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .title-card {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        padding: 14px;
+        max-height: 92dvh;
+        overflow-y: auto;
+      }
+      .title-art-wrap {
+        max-height: 150px;
+      }
+      .title-controls-footer {
+        padding-top: 10px;
+      }
+      .controls-legend-bar {
+        font-size: 11px;
+        gap: 6px 7px;
+      }
+      .ctrl-item {
+        gap: 4px;
+        padding: 3px 8px 3px 4px;
+      }
+      .kbd-key {
+        padding: 2px 5px;
+        font-size: 10px;
+      }
+      #hud-controls-legend {
+        display: none;
+      }
+      #clue-banner,
+      #bonus-toast {
+        top: max(68px, env(safe-area-inset-top));
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        max-width: 88vw;
+        font-size: 14px;
+      }
+      #clue-banner {
+        text-align: center;
+      }
+    }
+
+    @media (max-width: 640px) and (min-height: 561px) {
+      .modal-backdrop {
+        padding: 10px;
+      }
+      .modal-card.tome-card {
+        width: 95vw;
+        max-height: 92dvh;
+        padding: 10px 12px;
+        gap: 7px;
+      }
+      .tome-header .modal-title {
+        font-size: 19px;
+      }
+      .tome-header .modal-desc {
+        display: none;
+      }
+      .bestiary-list {
+        grid-template-columns: 1fr;
+        gap: 5px;
+      }
+      .bestiary-card {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .bestiary-portrait-wrap {
+        width: 64px;
+        min-width: 64px;
+        height: auto;
+        min-height: 64px;
+      }
+      .bestiary-locked-caption {
+        display: none;
+      }
+      .bestiary-body {
+        padding: 5px 8px;
+        gap: 1px;
+        justify-content: center;
+      }
+      .bestiary-name {
+        font-size: 13.5px;
+      }
+      .bestiary-meta,
+      .bestiary-realm {
+        font-size: 10.5px;
+      }
+      .bestiary-wisdom {
+        margin-top: 2px;
+        padding-top: 2px;
+        font-size: 10.5px;
+        line-height: 1.22;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen over live 3D enchanted forest -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-art-wrap">
+        <img src="assets/cover.jpg" alt="Russet fox on a glowing enchanted forest path surrounded by mystical creatures">
+      </div>
+      <div class="title-copy">
+        <h1 class="title-heading">Whisperwild</h1>
+        <div class="title-desc">
+          <p class="title-sub">Guide a curious fox across five enchanted realms.</p>
+          <p class="title-sub">Find and befriend each hidden creature for your Bestiary.</p>
+          <p class="title-sub">Align the starlight beacons to open the way home.</p>
+        </div>
+        <button id="start-btn" class="primary-btn" disabled data-gate="loading">Preparing Realm…</button>
+      </div>
+      <div class="title-controls-footer">
+        <div class="controls-legend-bar" aria-label="Controls">
+          <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">↑↓←→</kbd><kbd class="kbd-key">LMB</kbd></span><span class="ctrl-label">Move</span></span>
+          <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Space</kbd><kbd class="kbd-key">RMB</kbd></span><span class="ctrl-label">Act</span></span>
+          <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">0</kbd><kbd class="kbd-key">Scroll↓</kbd></span><span class="ctrl-label">View</span></span>
+          <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Scroll↑</kbd></span><span class="ctrl-label">Hint</span></span>
+          <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">P</kbd><kbd class="kbd-key">MMB</kbd></span><span class="ctrl-label">Pause</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <div class="hud-top-left">
+      <div id="stage-badge" class="hud-pill">Stage 1/5 · Whispering Glade</div>
+      <div class="energy-row">
+        <span class="energy-label">Energy</span>
+        <div class="energy-track"><div id="energy-fill" class="energy-fill"></div></div>
+        <span id="energy-text" class="energy-pct">100%</span>
+      </div>
+    </div>
+
+    <div id="hud-controls-legend" aria-label="Controls">
+      <div class="controls-legend-bar">
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">↑↓←→</kbd><kbd class="kbd-key">LMB</kbd></span><span class="ctrl-label">Move</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Space</kbd><kbd class="kbd-key">RMB</kbd></span><span class="ctrl-label">Act</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">0</kbd><kbd class="kbd-key">Scroll↓</kbd></span><span class="ctrl-label">View</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Scroll↑</kbd></span><span class="ctrl-label">Hint</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">P</kbd><kbd class="kbd-key">MMB</kbd></span><span class="ctrl-label">Pause</span></span>
+      </div>
+    </div>
+
+    <div id="clue-banner" class="hidden">
+      <span id="clue-text"></span>
+    </div>
+
+    <!-- Gentle Celebratory Toast for Bonus Golden Creature Unlock -->
+    <div id="bonus-toast" class="hidden" role="status" aria-live="polite">
+      <span class="bonus-toast-star" aria-hidden="true">★</span>
+      <div class="bonus-toast-copy">
+        <span id="bonus-toast-title" class="bonus-toast-title"></span>
+        <span id="bonus-toast-sub" class="bonus-toast-sub"></span>
+      </div>
+    </div>
+
+    <!-- Contextual Action Button (Eat / Befriend / Rotate / Enter / Sleep — shown ONLY in range) -->
+    <button id="context-action-btn" class="hidden" type="button">
+      <span id="context-action-label">Eat</span>
+      <span id="context-action-hint">Space</span>
+    </button>
+
+    <!-- Temporary Directional Hint Arrow (activated via mouse scroll up) -->
+    <div id="hint-arrow-indicator" class="hidden" aria-live="polite" aria-hidden="true">
+      <div class="hint-compass-ring">
+        <svg id="hint-arrow-svg" viewBox="0 0 36 36" width="30" height="30" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="hint-arrow-grad" x1="18" y1="3" x2="18" y2="29" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff4c8"></stop>
+              <stop offset="55%" stop-color="#f4b65c"></stop>
+              <stop offset="100%" stop-color="#69e5d6"></stop>
+            </linearGradient>
+          </defs>
+          <path d="M18 3L29 29L18 23.5L7 29L18 3Z" fill="url(#hint-arrow-grad)" stroke="#fff6df" stroke-width="1.5" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+      <span id="hint-arrow-label"></span>
+    </div>
+
+    <!-- Preserved Bottom Navigation Panel (icon + text) -->
+    <nav id="bottom-nav" aria-label="Exploration navigation">
+      <button id="nav-bestiary-btn" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+        </svg>
+        <span id="nav-bestiary-label">Bestiary (0/5)</span>
+      </button>
+      <button id="nav-view-btn" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span id="nav-view-label">3rd View</span>
+      </button>
+      <button id="nav-pause-btn" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="6" y="4" width="4" height="16"></rect>
+          <rect x="14" y="4" width="4" height="16"></rect>
+        </svg>
+        <span>Pause</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Floating Touch Joystick (rendered ONLY at touch origin while dragging) -->
+  <div id="touch-joy-base" class="hidden">
+    <div id="touch-joy-knob"></div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 class="modal-title">Journey Paused</h2>
+      <div id="pause-controls-copy" class="controls-legend-bar" aria-label="Controls">
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">↑↓←→</kbd><kbd class="kbd-key">LMB</kbd></span><span class="ctrl-label">Move</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Space</kbd><kbd class="kbd-key">RMB</kbd></span><span class="ctrl-label">Act</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">0</kbd><kbd class="kbd-key">Scroll↓</kbd></span><span class="ctrl-label">View</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">Scroll↑</kbd></span><span class="ctrl-label">Hint</span></span>
+        <span class="ctrl-item"><span class="ctrl-keys"><kbd class="kbd-key">P</kbd><kbd class="kbd-key">MMB</kbd></span><span class="ctrl-label">Pause</span></span>
+      </div>
+      <div class="modal-actions">
+        <button id="resume-btn" class="primary-btn" type="button">Resume</button>
+        <button id="pause-bestiary-btn" class="secondary-btn" type="button">Bestiary</button>
+        <button id="restart-btn" class="secondary-btn" type="button">New Journey</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Illustrated Bestiary Modal -->
+  <div id="bestiary-modal" class="modal-backdrop hidden">
+    <div class="modal-card tome-card">
+      <div class="tome-header">
+        <div>
+          <h2 class="modal-title">Whisperwild Bestiary</h2>
+          <p class="modal-desc">Illustrated field guide of the five mystical realm guardians and the hidden golden spirit.</p>
+        </div>
+        <span id="bestiary-progress" class="tome-progress">0 / 5 Guardians · 0 / 5 Secrets</span>
+      </div>
+      <div id="bestiary-list" class="bestiary-list"></div>
+      <div class="modal-actions">
+        <button id="bestiary-close-btn" class="primary-btn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Journey Complete Overlay -->
+  <div id="complete-overlay" class="modal-backdrop hidden">
+    <div class="modal-card tome-card">
+      <div class="tome-header">
+        <div>
+          <h2 class="modal-title">Safe in the Woodland Den</h2>
+          <p class="modal-desc">
+            Curled beside the warm hearth lantern, the russet fox drifts peacefully to sleep as memories of all five enchanted realms shimmer softly in the dark.
+          </p>
+        </div>
+      </div>
+      <div id="complete-list" class="bestiary-list"></div>
+      <div class="modal-actions">
+        <button id="complete-restart-btn" class="primary-btn" type="button">Begin New Journey</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fixed Bottom-Right Recognizable Speaker Control (visible on Intro, Gameplay, Pause) -->
+  <button id="speaker-btn" type="button" aria-label="Mute audio" aria-pressed="false"></button>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
